@@ -9,6 +9,9 @@ On an Intel Mac with an AMD Radeon GPU, use Python 3.10, PyTorch 2.2.2, torchvis
 ## Labs
 
 - [Lab 1: Convolutional neural networks](src/kth_scalablemachinelearning_python/labs/1/)
+- [Lab 2: Retrieval-augmented generation](src/kth_scalablemachinelearning_python/labs/2/)
+
+Lab 2 uses Chroma for vector indexing; its notebook installs the remaining lab dependencies in Colab.
 
 ### Lab 1: CIFAR-10 starter
 
