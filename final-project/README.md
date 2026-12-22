@@ -115,7 +115,7 @@ This is a uv workspace, separate from the labs. The packages share one lockfile:
 - [`packages/pipelines/`](packages/pipelines/) (`housing-pipelines`): data collection, training and inference
 - [`packages/app/`](packages/app/) (`housing-app`): dashboard and chat agent
 
-`housing-pipelines` and `housing-app` depend on `housing-core`, never on each other. So far only the SSSB vacancy collector is written.
+`housing-pipelines` and `housing-app` depend on `housing-core`, never on each other. So far only the SSSB vacancy collection is written.
 
 ## Setup
 

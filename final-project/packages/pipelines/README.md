@@ -32,11 +32,24 @@ What we learned about the source on 22 December 2026:
 - **SSSB publishes average queue days** per area and housing type for the past year, on its area pages.
 - **`robots.txt` allows the pages we use**, and we found no terms that forbid automated collection. We haven't asked SSSB.
 
-### Possible source of past results
+### Past results
 
-[Svadola/sssb-stats](https://github.com/Svadola/sssb-stats) has recorded SSSB vacancies, including the leading queue days at closing, since 10 June 2026. Its README describes one JSON file per vacancy, monthly CSV files with the queue days over time, and a combined `docs/data.json`. This could provide about six months of training data.
+[Svadola/sssb-stats](https://github.com/Svadola/sssb-stats) has recorded SSSB every hour since 10 June 2026. The repository has no licence, so **ask the author for permission before using the data**, and don't commit it here.
 
-We haven't checked the data itself, and the repository shows no licence, so **ask the author for permission before using it**. The author flags values recorded more than five minutes before closing as less reliable. If we use it, keep it separate through the `source` column.
+`collectors/sssb_stats.py` converts a local clone into our table, with `sssb-stats` as the source:
+
+```bash
+uv run --package housing-pipelines python -m housing_pipelines.collectors.sssb_stats path/to/sssb-stats
+```
+
+Checked on 22 December 2026:
+
+- It holds 2,978 closed vacancies in 26 areas, all with a last recorded value.
+- It matched our own snapshot for all 84 vacancies open that day.
+- The last value isn't always from the final minutes: 742 were recorded within 5 minutes of closing, 1,405 within an hour and 2,393 within 4 hours. Among the precise ones with applicants, the value 1 to 4 hours earlier was already the final one 84% of the time.
+- The `properties` column is empty, because they don't record it.
+
+To get the training target, take the last snapshot of each vacancy that isn't later than `closes_at`. How early that snapshot may be is a choice for the model part.
 
 ## Decisions
 
@@ -52,6 +65,6 @@ We haven't checked the data itself, and the repository shows no licence, so **as
 
 ## Still to verify
 
-- Where to get enough closed vacancies to train on. Nobody was collecting SSSB data before 22 December 2026, and unless SSSB publishes vacancies with an earlier closing time, our own snapshots will contain none by 3 January. The best candidate is [sssb-stats](#possible-source-of-past-results).
+- Whether the author of [sssb-stats](#past-results) lets us use their data. Our own snapshots only started on 22 December 2026, and all vacancies open then close on 4 January 2027, so without it we would have almost no results to train on.
 
 If the target isn't available or the history is too short, the [project description](../../docs/README.md#3-data) defines a fallback: predicting the average rent of a housing segment. Collection continues in either case. That fallback needs the SCB and Bostadsförmedlingen data, so choosing it would make the benchmarks collector required.
