@@ -1,8 +1,43 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
+
+[manifest]
+members = [
+    "final-project",
+    "housing-app",
+    "housing-core",
+    "housing-pipelines",
+]
 
 [[package]]
 name = "final-project"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
+
+[[package]]
+name = "housing-app"
+version = "0.1.0"
+source = { editable = "packages/app" }
+dependencies = [
+    { name = "housing-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "housing-core", editable = "packages/core" }]
+
+[[package]]
+name = "housing-core"
+version = "0.1.0"
+source = { editable = "packages/core" }
+
+[[package]]
+name = "housing-pipelines"
+version = "0.1.0"
+source = { editable = "packages/pipelines" }
+dependencies = [
+    { name = "housing-core" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "housing-core", editable = "packages/core" }]
