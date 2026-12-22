@@ -98,9 +98,9 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "housing-core", editable = "packages/core" },
-    { name = "httpx", specifier = ">=0.29.0" },
-    { name = "pandas", specifier = ">=3.1.2" },
-    { name = "pyarrow", specifier = ">=27.0.0" },
+    { name = "httpx", specifier = ">=0.28" },
+    { name = "pandas", specifier = ">=2.3" },
+    { name = "pyarrow", specifier = ">=17" },
 ]
 
 [package.metadata.requires-dev]

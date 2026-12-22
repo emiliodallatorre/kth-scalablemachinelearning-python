@@ -25,7 +25,7 @@ PAGING_WIDGET = "paginering@lagenheter"
 BOOKING_WIDGET = "objektintresse"
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 CLOSING_MARGIN = timedelta(minutes=1)
-ATTEMPTS = 3
+USUAL_CLOSING_HOURS = (10, 16)  # Stockholm time
 RETRY_SECONDS = 5
 
 log = logging.getLogger(__name__)
@@ -34,27 +34,21 @@ log = logging.getLogger(__name__)
 ClosingTimes = dict[tuple[str, str], datetime]
 
 
-def fetch_widgets(client: httpx.Client, *widgets: str, **params: str) -> dict:
+def fetch_widgets(
+    client: httpx.Client, *widgets: str, attempts: int = 3, **params: str
+) -> dict:
     """Call the endpoint behind SSSB's own vacancy pages, which answers with JSONP."""
     query = {"callback": "c", "widgets[]": widgets, **params}
-    for attempts_left in reversed(range(ATTEMPTS)):
+    for attempts_left in reversed(range(attempts)):
         try:
             response = client.get(WIDGETS_URL, params=query)
             response.raise_for_status()
-            break
-        except httpx.HTTPError:
+            text = response.text.strip()
+            return json.loads(text.removeprefix("c(").removesuffix(";").removesuffix(")"))
+        except (httpx.HTTPError, ValueError):  # ValueError: an error page instead of JSON
             if attempts_left == 0:
                 raise
             time.sleep(RETRY_SECONDS)
-    return json.loads(response.text.strip().removeprefix("c(").removesuffix(";").removesuffix(")"))
-
-
-def fetch_listings(client: httpx.Client) -> list[dict]:
-    data = fetch_widgets(client, LIST_WIDGET, PAGING_WIDGET)["data"]
-    listings, total = data[LIST_WIDGET], int(data[PAGING_WIDGET]["alla"])
-    if len(listings) != total:
-        raise ValueError(f"SSSB reports {total} vacancies but returned {len(listings)}")
-    return listings
 
 
 def fetch_closing_time(client: httpx.Client, listing: dict) -> datetime | None:
@@ -62,7 +56,7 @@ def fetch_closing_time(client: httpx.Client, listing: dict) -> datetime | None:
     refid = listing["detaljUrl"].split("refid=")[1]
     try:
         html = fetch_widgets(client, BOOKING_WIDGET, refid=refid)["html"][BOOKING_WIDGET]
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, ValueError) as error:
         log.warning("No closing time for %s: %s", listing["objektNr"], error)
         return None
     match = re.search(r"Kan bokas till (\d{4}-\d\d-\d\d) klockan (\d\d:\d\d)", html)
@@ -103,7 +97,9 @@ def parse_listing(listing: dict, collected_at: datetime, closes_at: datetime | N
 def take_snapshot(client: httpx.Client, output_dir: Path, closing_times: ClosingTimes) -> None:
     """Save the open vacancies as published and as a table, and add new closing times."""
     collected_at = datetime.now(UTC)
-    listings = fetch_listings(client)
+    # Enough attempts to use most of the last minute before a closing.
+    data = fetch_widgets(client, LIST_WIDGET, PAGING_WIDGET, attempts=10)["data"]
+    listings, total = data[LIST_WIDGET], int(data[PAGING_WIDGET]["alla"])
     name = f"sssb-vacancies-{collected_at:%Y%m%dT%H%M%SZ}"
 
     # Save the raw data first: a parsing error can be fixed later, a missed snapshot can't.
@@ -111,14 +107,25 @@ def take_snapshot(client: httpx.Client, output_dir: Path, closing_times: Closing
     with gzip.open(output_dir / f"{name}.json.gz", "wt", encoding="utf-8") as file:
         json.dump(listings, file, ensure_ascii=False)
 
-    rows = []
+    if len(listings) != total:
+        raise ValueError(f"SSSB reports {total} vacancies but returned {len(listings)}")
+
+    # Find all closing times before parsing, so that a parsing error doesn't hide them.
     for listing in listings:
         key = (listing["objektNr"], listing["publiceratDatum"])
         if key not in closing_times:
             closes_at = fetch_closing_time(client, listing)
             if closes_at is not None:
                 closing_times[key] = closes_at
-        rows.append(parse_listing(listing, collected_at, closing_times.get(key)))
+
+    rows = [
+        parse_listing(
+            listing,
+            collected_at,
+            closing_times.get((listing["objektNr"], listing["publiceratDatum"])),
+        )
+        for listing in listings
+    ]
 
     table = pd.DataFrame(rows, columns=list(VACANCY_SNAPSHOTS)).astype(VACANCY_SNAPSHOTS)
     table.to_parquet(output_dir / f"{name}.parquet", index=False)
@@ -126,17 +133,32 @@ def take_snapshot(client: httpx.Client, output_dir: Path, closing_times: Closing
 
 
 def collect(client: httpx.Client, output_dir: Path, wait: timedelta) -> None:
-    """Take a snapshot now, and another just before closing if that is within `wait`."""
+    """Take a snapshot now, and another just before closing if that is within `wait`.
+
+    The second one matters most, so it is taken even if the first one fails.
+    """
     closing_times: ClosingTimes = {}
-    take_snapshot(client, output_dir, closing_times)
+    failure = None
+    try:
+        take_snapshot(client, output_dir, closing_times)
+    except Exception as error:
+        log.exception("The first snapshot failed")
+        failure = error
 
     now = datetime.now(UTC)
-    upcoming = [t for t in closing_times.values() if now < t - CLOSING_MARGIN <= now + wait]
+    closings = list(closing_times.values())
+    if not closings:
+        today = now.astimezone(STOCKHOLM).replace(minute=0, second=0, microsecond=0)
+        closings = [today.replace(hour=hour).astimezone(UTC) for hour in USUAL_CLOSING_HOURS]
+    upcoming = [t for t in closings if now < t - CLOSING_MARGIN <= now + wait]
     if upcoming:
         target = min(upcoming) - CLOSING_MARGIN
         log.info("Vacancies close at %s, waiting until %s", min(upcoming), target)
         time.sleep((target - now).total_seconds())
         take_snapshot(client, output_dir, closing_times)
+
+    if failure is not None:
+        raise failure
 
 
 def main() -> None:

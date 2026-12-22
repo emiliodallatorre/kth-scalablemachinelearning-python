@@ -28,7 +28,7 @@ CLOSES_AT = datetime(2027, 1, 4, 15, 0, tzinfo=UTC)
 
 
 def client(listings, closes_at=CLOSES_AT, total=None, list_failures=0):
-    """Fake SSSB; the first `list_failures` requests for the list fail."""
+    """Fake SSSB; the first `list_failures` requests for the list return an error page."""
     failures = iter([True] * list_failures)
 
     def respond(request):
@@ -36,7 +36,7 @@ def client(listings, closes_at=CLOSES_AT, total=None, list_failures=0):
             text = BOOKING.format(closes_at.astimezone(sssb.STOCKHOLM))
             answer = {"html": {sssb.BOOKING_WIDGET: text}}
         elif next(failures, False):
-            return httpx.Response(503)
+            return httpx.Response(200, text="<html>Störningar</html>")
         else:
             count = len(listings) if total is None else total
             answer = {"data": {sssb.LIST_WIDGET: listings, sssb.PAGING_WIDGET: {"alla": str(count)}}}
@@ -88,10 +88,10 @@ def test_raw_data_is_kept_when_parsing_fails(tmp_path):
 
 
 def test_retries_when_the_site_fails(tmp_path, sleeps):
-    sssb.take_snapshot(client([LISTING], list_failures=2), tmp_path, {})
-    assert len(sleeps) == 2
-    with pytest.raises(httpx.HTTPStatusError):
-        sssb.take_snapshot(client([LISTING], list_failures=3), tmp_path, {})
+    sssb.take_snapshot(client([LISTING], list_failures=9), tmp_path, {})
+    assert len(sleeps) == 9
+    with pytest.raises(json.JSONDecodeError):
+        sssb.take_snapshot(client([LISTING], list_failures=10), tmp_path, {})
 
 
 @pytest.mark.parametrize(("closes_in", "waits"), [(30, True), (90, False), (-5, False)])
@@ -105,3 +105,23 @@ def test_waits_only_for_a_closing_within_the_limit(tmp_path, sleeps, monkeypatch
     if waits:
         # One minute before closing; the page shows whole minutes.
         assert 28 * 60 - 5 <= sleeps[0] <= 29 * 60
+
+
+def test_final_snapshot_is_taken_when_the_first_one_fails(tmp_path, sleeps):
+    closes_at = datetime.now(UTC) + timedelta(minutes=30)
+    broken = LISTING | {"antalIntresse": "?"}
+    with pytest.raises(ValueError, match="queue format"):
+        sssb.collect(client([broken], closes_at), tmp_path, timedelta(minutes=60))
+    assert len(sleeps) == 1
+
+
+def test_waits_for_the_usual_closing_when_none_is_known(tmp_path, sleeps, monkeypatch):
+    class Afternoon(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2027, 1, 4, 14, 7, tzinfo=UTC)  # 15:07 in Stockholm
+
+    monkeypatch.setattr(sssb, "datetime", Afternoon)
+    monkeypatch.setattr(sssb, "fetch_closing_time", lambda *_: None)
+    sssb.collect(client([LISTING]), tmp_path, timedelta(minutes=60))
+    assert sleeps == [52 * 60]
