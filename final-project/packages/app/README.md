@@ -21,3 +21,4 @@ What students open: a dashboard and a chat agent. Unlike the pipelines, it runs 
 ## Still to decide
 
 - Streamlit or Gradio for the dashboard.
+- Where ChromaDB is stored. The daily collection job writes the queue rules to it and the deployed app reads them, so both must reach the same copy.
