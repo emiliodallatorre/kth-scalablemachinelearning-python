@@ -5,4 +5,4 @@ A serverless ML system that predicts the queue days needed for student housing v
 This is a standalone uv project, separate from the labs. From this `final-project/` directory, run `uv sync` to set it up.
 
 - `src/final_project/`: Python package
-- [`docs/`](docs/): project documentation
+- [`docs/`](docs/README.md): full project description
