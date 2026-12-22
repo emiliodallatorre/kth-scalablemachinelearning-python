@@ -22,7 +22,7 @@ uv run --package housing-pipelines python -m housing_pipelines.collectors.sssb_v
 
 Each snapshot is two files: a Parquet table with the columns defined in [`housing_core/schemas.py`](../core/src/housing_core/schemas.py), and the raw data as SSSB returned it.
 
-The [workflow](../../../.github/workflows/collect-vacancies.yml) runs it at 08:07, 09:07, 14:07 and 15:07, and keeps the files as GitHub artifacts for 90 days. GitHub only runs the schedule from `main`.
+The [workflow](../../../.github/workflows/collect-vacancies.yml) runs it every hour from 06:07 to 09:07 and from 12:07 to 15:07, and keeps the files as GitHub artifacts for 90 days. GitHub only runs the schedule from `main`.
 
 What we learned about the source on 22 December 2026:
 
@@ -32,11 +32,17 @@ What we learned about the source on 22 December 2026:
 - **SSSB publishes average queue days** per area and housing type for the past year, on its area pages.
 - **`robots.txt` allows the pages we use**, and we found no terms that forbid automated collection. We haven't asked SSSB.
 
+### Possible source of past results
+
+[Svadola/sssb-stats](https://github.com/Svadola/sssb-stats) has recorded SSSB vacancies, including the leading queue days at closing, since 10 June 2026. Its README describes one JSON file per vacancy, monthly CSV files with the queue days over time, and a combined `docs/data.json`. This could provide about six months of training data.
+
+We haven't checked the data itself, and the repository shows no licence, so **ask the author for permission before using it**. The author flags values recorded more than five minutes before closing as less reliable. If we use it, keep it separate through the `source` column.
+
 ## Decisions
 
 - **One package, separate jobs.** The three modules share schemas and feature code, so they live together. They still run as separate GitHub Actions jobs, so a model failure never stops the daily snapshot.
 - **The SSSB collector comes first.** The training history only grows while it runs, and a missed day may not be recoverable.
-- **Snapshot just before closing, not only once a day.** Applicants can register until the last minute. If a closing is less than two hours away, the job waits and takes a second snapshot one minute before it. GitHub can delay or drop scheduled runs, so two runs cover each closing.
+- **Snapshot just before closing, not only once a day.** Applicants can register until the last minute. If a closing is less than two hours away, the job waits and takes a second snapshot one minute before it. GitHub can drop scheduled runs or start them hours late, so four are planned before each closing.
 - **Commute times and benchmarks are optional.** They are collected only if there is enough time, so the model and the app must work without them.
 - **Collectors stay light.** PyTorch and CatBoost go in a separate `training` dependency group, so the daily collection doesn't install them. Inference needs the library of whichever model wins.
 - **Never import from `housing-app`.** Shared code goes in `housing-core`.
@@ -46,6 +52,6 @@ What we learned about the source on 22 December 2026:
 
 ## Still to verify
 
-- Where to get enough closed vacancies to train on. Nobody was collecting SSSB data before 22 December 2026, and unless SSSB publishes vacancies with an earlier closing time, our own snapshots will contain none by 3 January.
+- Where to get enough closed vacancies to train on. Nobody was collecting SSSB data before 22 December 2026, and unless SSSB publishes vacancies with an earlier closing time, our own snapshots will contain none by 3 January. The best candidate is [sssb-stats](#possible-source-of-past-results).
 
 If the target isn't available or the history is too short, the [project description](../../docs/README.md#3-data) defines a fallback: predicting the average rent of a housing segment. Collection continues in either case. That fallback needs the SCB and Bostadsförmedlingen data, so choosing it would make the benchmarks collector required.

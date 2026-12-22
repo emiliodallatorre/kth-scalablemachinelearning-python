@@ -1,10 +1,10 @@
 name: Collect SSSB vacancies
 
 # SSSB vacancies close at 10:00 or 16:00, and the collector waits until just before closing.
-# GitHub can delay or drop scheduled runs, so two of them start early before each closing.
+# GitHub can drop scheduled runs or start them hours late, so four are planned before each closing.
 on:
   schedule:
-    - cron: "7 8,9,14,15 * * *"
+    - cron: "7 6-9,12-15 * * *"
       timezone: Europe/Stockholm
   workflow_dispatch:
   push:
