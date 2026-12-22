@@ -86,3 +86,6 @@ pip-selfcheck.json
 ### Python ###
 __pycache__/
 *.py[cod]
+
+### Collected data ###
+/final-project/data/

@@ -1,0 +1,36 @@
+name: Collect SSSB vacancies
+
+# SSSB vacancies close at 10:00 or 16:00. Starting almost an hour earlier leaves room for
+# GitHub's scheduling delays; the collector then waits until just before closing.
+on:
+  schedule:
+    - cron: "7 9,15 * * *"
+      timezone: Europe/Stockholm
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/collect-vacancies.yml
+      - final-project/packages/pipelines/src/housing_pipelines/collectors/sssb_vacancies.py
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: final-project
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --no-dev --package housing-pipelines
+      - run: uv run --no-sync python -m housing_pipelines.collectors.sssb_vacancies --wait-minutes 60
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: sssb-vacancies-${{ github.run_id }}-${{ github.run_attempt }}
+          path: final-project/data/
+          if-no-files-found: error
+          retention-days: 90
