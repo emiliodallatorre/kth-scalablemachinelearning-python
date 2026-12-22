@@ -1,5 +1,7 @@
 # Final project
 
+**Everything must be finished by 3 January 2027.** The course deadline is around 6 January; the days in between are a safety margin.
+
 ## Who does what
 
 | Part | Owner | Code |
@@ -16,10 +18,14 @@ Collects the data everything else depends on, so it comes first.
 
 - Define the shared schemas and configuration in `housing-core`: which tables exist, and their columns and types. The model and the app both read data through these.
 - Take a daily snapshot of SSSB vacancies, both newly published and recently closed. Closed vacancies provide the queue days the model learns from.
-- Compute commute times from each property to the four campuses, using the SL timetable data.
-- Collect the rent and queue-time benchmarks from SCB and Bostadsförmedlingen.
 - Collect the queue rules, contract terms and FAQ pages that the chat agent answers from.
 - Store everything in Hopsworks and run the collection every day with GitHub Actions.
+- Watch the daily collection and fix it if a run fails.
+
+Only if there is enough time:
+
+- Compute commute times from each property to the four campuses, using the SL timetable data.
+- Collect the rent and queue-time benchmarks from SCB and Bostadsförmedlingen.
 
 ### Model
 
@@ -37,9 +43,13 @@ What students see and use. It reads the collected data and the predictions, and 
 
 - Build the dashboard: map, filters, ranked recommendations and a monitoring page showing how accurate the predictions are.
 - Build the chat agent, which turns a request such as "a cheap studio near KTH, I have 300 queue days" into a search, and shows the extracted constraints for confirmation.
-- Give the agent its tools: filter vacancies, get the predicted queue days, get the commute time and look up the queue rules with cited sources.
+- Give the agent its tools: filter vacancies, get the predicted queue days and look up the queue rules with cited sources. Commute time is added only if that data is collected.
 - Serve the language model on Modal and deploy the app on Hugging Face Spaces.
 - Evaluate the agent on a held-out set of requests and rule questions.
+
+### Accounts and keys
+
+Whoever needs a service first (Hopsworks, Trafiklab, Modal, Hugging Face) creates the account, keeps its keys, and invites the others to the organization or project. Never share passwords or personal logins, and never commit keys to the repository: store them as secrets in the service that uses them, such as GitHub Actions.
 
 ## How it fits together
 
@@ -86,6 +96,8 @@ flowchart TB
     class training,registry,inference model
     class agent,dashboard,llm app
 ```
+
+Commute times (Trafiklab) and benchmarks (SCB, Bostadsförmedlingen) are included only if there is enough time.
 
 Colours show which part each component belongs to: blue for data pipelines, yellow for the model, green for the app and grey for anything outside the project. GitHub Actions schedules the collectors, training and inference, and the dashboard and chat agent run on Hugging Face Spaces.
 
