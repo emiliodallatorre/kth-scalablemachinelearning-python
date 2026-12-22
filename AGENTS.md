@@ -1,8 +1,8 @@
 # Agent instructions
 
-Use Conventional Commits for commit messages.
+Always use [Conventional Commits](https://www.conventionalcommits.org/) for commit messages: `<type>: <description>`, for example `feat: add vacancy collector`.
 
-Use `features/<short-description>` for feature branch names.
+Use meaningful branch names in the form `<type>/<short-description>`, with the same types as Conventional Commits (`feat`, `fix`, `docs`, `refactor`, `test`, `chore`, ...) and a kebab-case description of the work, for example `feat/vacancy-collector` or `docs/data-sources`. Do not use generated or generic names.
 
 Commit relevant changes immediately after completing a self-contained task.
 
