@@ -15,6 +15,7 @@ from housing_core.schemas import AREA_AVERAGES, RULE_PASSAGES
 from housing_pipelines.collectors.download import download
 
 PAGES_URL = "https://www.sssb.se/en/wp-json/wp/v2/pages"
+ATTEMPTS = 10  # keep trying for a while, because this runs only once a week
 AREA_TEMPLATE = "templates/template-area.php"
 RULE_PAGES = [
     "a-break-in-your-studies",
@@ -51,7 +52,9 @@ def fetch_page_list(client: httpx.Client) -> list[dict]:
     pages: list[dict] = []
     number = total = 1
     while number <= total:
-        new, total = download(client, PAGES_URL, parse_page_list, params | {"page": number})
+        new, total = download(
+            client, PAGES_URL, parse_page_list, params | {"page": number}, ATTEMPTS
+        )
         pages += new
         number += 1
     return pages
@@ -62,7 +65,7 @@ def parse_page_list(response: httpx.Response) -> tuple[list[dict], int]:
 
 
 def fetch_html(client: httpx.Client, page: dict) -> BeautifulSoup:
-    return download(client, page["link"], parse_html)
+    return download(client, page["link"], parse_html, attempts=ATTEMPTS)
 
 
 def parse_html(response: httpx.Response) -> BeautifulSoup:
