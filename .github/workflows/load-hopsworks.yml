@@ -43,18 +43,19 @@ jobs:
         run: |
           git clone --quiet --depth 1 https://github.com/Svadola/sssb-stats "$RUNNER_TEMP/sssb-stats"
           uv run --no-sync python -m housing_pipelines.collectors.sssb_stats "$RUNNER_TEMP/sssb-stats"
-      - name: Show the feature stores
+      - name: Upload
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+        run: uv run --no-sync python -m housing_pipelines.upload data
+      - name: Check that the data can be read back
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
         run: |
           uv run --no-sync python -c "
           from housing_core import store
-          from hsfs.core.feature_store_api import FeatureStoreApi
           project = store.connect()
-          for s in FeatureStoreApi()._get_all():
-              print('STORE', s.name, 'project', s.project_id, 'ours', s.project_id == project.id)
+          for table in (store.VACANCIES, store.AVERAGES, store.RULES):
+              rows = store.read(project, table)
+              repeated = rows.duplicated([*table.key, 'collected_at']).sum()
+              print(f'{table.name}: {len(rows)} rows, {repeated} repeated')
           "
-      - name: Upload
-        env:
-          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
-        run: uv run --no-sync python -m housing_pipelines.upload data

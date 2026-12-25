@@ -13,6 +13,7 @@ from housing_core.schemas import AREA_AVERAGES, RULE_PASSAGES, VACANCY_SNAPSHOTS
 
 HOST = "eu.hopsable.com"
 PROJECT = "emiliodallatorre"
+FEATURE_STORE = "85wke7kf202j"  # this server doesn't name it after the project
 
 
 @dataclass(frozen=True)
@@ -54,7 +55,7 @@ def connect() -> Project:
 
 def write(project: Project, table: Table, rows: pd.DataFrame) -> None:
     """Add rows to a table, creating it the first time, and wait until they are stored."""
-    group = project.get_feature_store().get_or_create_feature_group(
+    group = project.get_feature_store(FEATURE_STORE).get_or_create_feature_group(
         name=table.name,
         version=table.version,
         description=table.description,
@@ -66,5 +67,5 @@ def write(project: Project, table: Table, rows: pd.DataFrame) -> None:
 
 
 def read(project: Project, table: Table) -> pd.DataFrame:
-    group = project.get_feature_store().get_feature_group(table.name, version=table.version)
+    group = project.get_feature_store(FEATURE_STORE).get_feature_group(table.name, version=table.version)
     return group.read()[list(table.schema)].astype(table.schema)
