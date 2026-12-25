@@ -42,7 +42,9 @@ jobs:
           print("DIAG uploaded", files.upload("probe", "Resources", overwrite=True))
           config = jobs.get_configuration("PYTHON")
           print("DIAG config", config)
-          config["appPath"] = f"/Projects/{project.name}/Resources/probe/probe.py"
+          info = files.get("Resources/probe/probe.py")
+          print("DIAG file info", {k: v for k, v in info.items() if k != "href"})
+          config["appPath"] = info["attributes"]["path"]
           config["environmentName"] = "python-feature-pipeline"
           run = jobs.create_job("probe", config).run(args="one two", await_termination=True)
           print("DIAG success", run.success, run.final_status)
