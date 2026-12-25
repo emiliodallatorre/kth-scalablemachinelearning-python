@@ -10,6 +10,7 @@ on:
     branches: [main]
   workflow_dispatch:
   push:
+    branches: [main]
     paths:
       - .github/workflows/load-hopsworks.yml
       - final-project/packages/core/src/housing_core/s*.py
