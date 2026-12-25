@@ -43,6 +43,17 @@ jobs:
         run: |
           git clone --quiet --depth 1 https://github.com/Svadola/sssb-stats "$RUNNER_TEMP/sssb-stats"
           uv run --no-sync python -m housing_pipelines.collectors.sssb_stats "$RUNNER_TEMP/sssb-stats"
+      - name: Show the feature stores
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+        run: |
+          uv run --no-sync python -c "
+          from housing_core import store
+          from hsfs.core.feature_store_api import FeatureStoreApi
+          project = store.connect()
+          for s in FeatureStoreApi()._get_all():
+              print('STORE', s.name, 'project', s.project_id, 'ours', s.project_id == project.id)
+          "
       - name: Upload
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
