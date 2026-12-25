@@ -11,14 +11,24 @@ import pandas as pd
 from housing_core import store
 
 
+def restore_types(table: store.Table, rows: pd.DataFrame) -> pd.DataFrame:
+    """Hopsworks returns UTC times without their time zone."""
+    rows = rows[list(table.schema)].copy()
+    for name, dtype in table.schema.items():
+        if dtype.endswith("UTC]"):
+            rows[name] = pd.to_datetime(rows[name], utc=True)
+    return rows.astype(table.schema)
+
+
 def check(table: store.Table, uploaded: pd.DataFrame, stored: pd.DataFrame) -> None:
-    """Fail unless every uploaded row is stored exactly once."""
+    """Fail unless every uploaded row is stored exactly once, with the same values."""
     key = [*table.key, "collected_at"]
     if stored.duplicated(key).any():
         raise ValueError(f"{table.name} contains rows more than once")
-    found = uploaded[key].merge(stored[key], on=key)
+    found = uploaded[key].merge(stored, on=key)[list(uploaded)]
     if len(found) != len(uploaded):
         raise ValueError(f"{table.name} has {len(found)} of the {len(uploaded)} uploaded rows")
+    pd.testing.assert_frame_equal(found, uploaded.reset_index(drop=True))
 
 
 def main() -> None:
@@ -33,7 +43,7 @@ def main() -> None:
         group = project.get_feature_store(store.FEATURE_STORE).get_feature_group(
             table.name, version=table.version
         )
-        stored = group.read()[list(table.schema)].astype(table.schema)
+        stored = restore_types(table, group.read())
         check(table, uploaded, stored)
 
         copy = Path("/hopsfs") / table.copy_path

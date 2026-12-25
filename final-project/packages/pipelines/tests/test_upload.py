@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 from housing_core import store
 from housing_pipelines.upload import group_by_table, prepare
-from housing_pipelines.write_tables import check
+from housing_pipelines.write_tables import check, restore_types
 
 
 def empty(table: store.Table) -> pd.DataFrame:
@@ -60,3 +60,16 @@ def test_check_accepts_stored_rows():
 def test_check_finds_missing_and_repeated_rows(stored):
     with pytest.raises(ValueError):
         check(store.AVERAGES, averages("Lappis"), averages(*stored))
+
+
+def test_check_finds_changed_values():
+    stored = averages("Lappis")
+    stored["url"] = "https://example.com"
+    with pytest.raises(AssertionError):
+        check(store.AVERAGES, averages("Lappis"), stored)
+
+
+def test_times_without_time_zone_are_utc():
+    rows = averages("Lappis")
+    returned = rows.assign(collected_at=rows["collected_at"].dt.tz_localize(None))
+    pd.testing.assert_frame_equal(restore_types(store.AVERAGES, returned), rows)
