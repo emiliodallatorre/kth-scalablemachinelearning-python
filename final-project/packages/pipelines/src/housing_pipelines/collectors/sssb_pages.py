@@ -19,6 +19,7 @@ AREA_TEMPLATE = "templates/template-area.php"
 RULE_PAGES = [
     "a-break-in-your-studies",
     "about-the-rent",
+    "apartment",
     "book-housing",
     "checklist-before-moving-out",
     "collecting-queue-days",

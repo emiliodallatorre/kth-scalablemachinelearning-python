@@ -36,7 +36,8 @@ def convert(clone: Path) -> pd.DataFrame:
             "published_on": pd.to_datetime(merged["publiceratDatum"]),
             "closes_at": closes_at.dt.tz_convert("UTC"),
             "address": merged["adress"],
-            "area": merged["omrade"],
+            # SSSB renamed this area in autumn 2026.
+            "area": merged["omrade"].replace("Skärmarbrink", "Hammarbyhemmet"),
             "housing_type": merged["typ"],
             "size_m2": merged["yta"],
             "floor": merged["vaning"],

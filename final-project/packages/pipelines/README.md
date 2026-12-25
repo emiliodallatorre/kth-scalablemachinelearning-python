@@ -43,10 +43,11 @@ uv run --package housing-pipelines python -m housing_pipelines.collectors.sssb_s
 
 Checked on 22 December 2026:
 
-- It holds 2,978 closed vacancies in 26 areas, all with a last recorded value.
+- It holds 2,978 closed vacancies in 25 areas, all with a last recorded value.
 - It matched our own snapshot for all 84 vacancies open that day.
 - The last value isn't always from the final minutes: 742 were recorded within 5 minutes of closing, 1,405 within an hour and 2,393 within 4 hours. Among the precise ones with applicants, the value 1 to 4 hours earlier was already the final one 84% of the time.
 - The `properties` column is empty, because they don't record it.
+- SSSB renamed Skärmarbrink to Hammarbyhemmet in autumn 2026, so the converter uses the new name throughout.
 
 To get the training target, take the last snapshot of each vacancy that isn't later than `closes_at`. How early that snapshot may be is a choice for the model part.
 
@@ -66,7 +67,7 @@ The [workflow](../../../.github/workflows/collect-pages.yml) runs it every Monda
 Good to know:
 
 - **The averages cover the whole of 2026**, so they include vacancies the model is tested on. This gives the baseline a small advantage, which the report should mention.
-- **Flemingsberg and Skärmarbrink have no area page**, so vacancies there have no published average.
+- **Flemingsberg has no area page**, so vacancies there have no published average.
 - **SSSB sometimes answers with an empty or error page.** `collectors/download.py` tries again when that happens.
 
 ## Decisions
