@@ -9,6 +9,29 @@ The contract between the data pipelines, the model and the app. Anything that tw
 - **Configuration:** project settings, the four campuses, feature group versions and the names of the API keys (never their values).
 - **Hopsworks client:** one shared way to connect, read and write.
 
+## Reading the data
+
+The tables are in the Hopsworks project `emiliodallatorre` on [eu.hopsable.com](https://eu.hopsable.com). Ask Emilio to invite you, create your own API key there, and set it as the `HOPSWORKS_API_KEY` environment variable. Then this works on any computer:
+
+```python
+from housing_core import store
+
+project = store.connect()
+vacancies = store.read(project, store.VACANCIES)
+```
+
+| Table | One row per | Contents |
+| --- | --- | --- |
+| `store.VACANCIES` | vacancy and snapshot | open vacancies with the leading queue days, since 10 June 2026 |
+| `store.AVERAGES` | area, type of home and collection | average queue days published by SSSB |
+| `store.RULES` | page heading and collection | queue rules, contract terms and FAQ |
+
+- The columns are described in [`schemas.py`](src/housing_core/schemas.py).
+- Every table keeps all collections. For the current averages or rules, keep only the rows with the latest `collected_at`.
+- Vacancies come from two sources: our own snapshots (`sssb`) and the [past results](../pipelines/README.md#past-results) (`sssb-stats`). From 22 December 2026 the same vacancy can appear in both.
+
+**Always use `store.read`.** Hopsworks' own functions for reading a table only work inside Hopsworks, because the server keeps its database on a private network. `store.read` downloads a copy of the table that is saved after every load.
+
 ## Decisions
 
 - **Keep it lightweight.** Every other package installs this one, including the daily collection job and the deployed app. No PyTorch, CatBoost or dashboard libraries.

@@ -70,6 +70,14 @@ Good to know:
 - **Flemingsberg has no area page**, so vacancies there have no published average.
 - **SSSB sometimes answers with an empty or error page.** `collectors/download.py` tries again when that happens.
 
+## Loading into Hopsworks
+
+The [workflow](../../../.github/workflows/load-hopsworks.yml) runs after every collection and loads the snapshots of the last week, so the next run makes up for a failed one. It is separate from the collection, so a problem in Hopsworks never costs us a snapshot. Started by hand on GitHub, it loads everything again: all snapshots still kept there and the past results.
+
+The tables can only be written inside Hopsworks. `upload.py` therefore uploads the files over HTTPS and starts a job there, `housing-write-tables`, which runs `write_tables.py`. The job adds the rows, compares every stored value with the uploaded files, and saves the copy that [`store.read`](../core/README.md#reading-the-data) downloads. Loading the same data twice doesn't create duplicates.
+
+To add a table, such as the predictions, define it in `housing_core/store.py` and add it to the lists in `upload.py` and `write_tables.py`.
+
 ## Decisions
 
 - **One package, separate jobs.** The three modules share schemas and feature code, so they live together. They still run as separate GitHub Actions jobs, so a model failure never stops the daily snapshot.
