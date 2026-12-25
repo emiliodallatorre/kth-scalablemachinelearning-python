@@ -64,13 +64,14 @@ def run_job(project: Project) -> None:
     config["appPath"] = "hdfs://" + script["attributes"]["path"]
     config["environmentName"] = "python-feature-pipeline"
     config["resourceConfig"].update(cores=1, memory=4096)
-    execution = jobs.create_job(JOB, config).run(await_termination=True)
-    with tempfile.TemporaryDirectory() as folder:
-        for log in execution.download_logs(folder):
-            if log:
-                print(Path(log).read_text())
-    if not execution.success:
-        raise RuntimeError(f"The Hopsworks job {JOB} failed, see the log above")
+    execution = jobs.create_job(JOB, config).run(await_termination=False)
+    try:
+        execution.await_termination()  # raises if the job failed
+    finally:
+        with tempfile.TemporaryDirectory() as folder:
+            for log in execution.download_logs(folder):
+                if log:
+                    print(Path(log).read_text())
 
 
 def main() -> None:
