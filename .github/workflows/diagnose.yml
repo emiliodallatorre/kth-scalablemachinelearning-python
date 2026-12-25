@@ -7,7 +7,7 @@ permissions:
 jobs:
   diagnose:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: final-project
@@ -18,29 +18,36 @@ jobs:
       - env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
         run: |
+          mkdir -p probe/lib/housing_core
+          cp packages/core/src/housing_core/*.py probe/lib/housing_core/
+          cat > probe/probe.py <<'P'
+          import os, socket, sys
+          print("DIAG python", sys.version.split()[0], "file", __file__, "cwd", os.getcwd())
+          print("DIAG path", sys.path[:3], "args", sys.argv[1:])
+          print("DIAG beside the script", os.listdir(os.path.dirname(os.path.abspath(__file__))))
+          print("DIAG mount", os.path.isdir("/hopsfs") and os.listdir("/hopsfs"))
+          import pandas, pyarrow, hopsworks
+          print("DIAG versions", pandas.__version__, pyarrow.__version__, hopsworks.__version__)
+          for h, p in (("10.120.0.14", 8020), ("10.120.0.10", 5005)):
+              try:
+                  socket.create_connection((h, p), 6).close(); print("DIAG", h, "reachable")
+              except Exception as e:
+                  print("DIAG", h, "NOT reachable", e)
+          P
           cat > /tmp/d.py <<'P'
-          import socket
           from housing_core import store
-          from hopsworks_common.core.variable_api import VariableApi
-          from hopsworks_common.core.kafka_api import KafkaApi
-          store.connect()
-          def reach(host, port):
-              try:
-                  socket.create_connection((host, port), 6).close(); return "reachable"
-              except Exception as e:
-                  return f"NOT reachable ({e})"
-          ports = {"feature_query": 5005, "namenode": 8020, "datanode": 9867, "mysqld": 3306, "online_store_rest_server": 4406, "kafka": 9092}
-          for s, p in ports.items():
-              try:
-                  h = VariableApi()._get_loadbalancer_external_domain(s)
-                  print("DIAG", s, h, p, reach(h, p) if h else "no address")
-              except Exception as e:
-                  print("DIAG", s, "error", str(e)[:200].replace("\n", " "))
-          try:
-              for b in KafkaApi()._get_broker_endpoints(externalListeners=True):
-                  h, p = b.split("://")[-1].rsplit(":", 1)
-                  print("DIAG broker", b, reach(h, int(p)))
-          except Exception as e:
-              print("DIAG broker error", str(e)[:300].replace("\n", " "))
+          project = store.connect()
+          files, jobs = project.get_dataset_api(), project.get_job_api()
+          print("DIAG environments", [e.name for e in project.get_environment_api().get_environments()])
+          print("DIAG uploaded", files.upload("probe", "Resources", overwrite=True))
+          config = jobs.get_configuration("PYTHON")
+          print("DIAG config", config)
+          config["appPath"] = f"/Projects/{project.name}/Resources/probe/probe.py"
+          config["environmentName"] = "python-feature-pipeline"
+          run = jobs.create_job("probe", config).run(args="one two", await_termination=True)
+          print("DIAG success", run.success, run.final_status)
+          for path in run.download_logs("/tmp"):
+              if path:
+                  print(open(path).read()[-6000:])
           P
           uv run --no-sync python /tmp/d.py
