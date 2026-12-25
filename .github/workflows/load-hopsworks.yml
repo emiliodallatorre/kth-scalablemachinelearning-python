@@ -7,6 +7,7 @@ on:
   workflow_run:
     workflows: [Collect SSSB vacancies, Collect SSSB rules and area averages]
     types: [completed]
+    branches: [main]
   workflow_dispatch:
   push:
     paths:
@@ -39,17 +40,18 @@ jobs:
           SINCE: ${{ github.event_name == 'workflow_run' && '7 days ago' || '100 days ago' }}
         run: |
           mkdir -p data/artifacts
-          # Pull requests from forks can add artifacts too, so only take those of this repository.
+          # Forks and unfinished branches can add artifacts too, so only take those of our main.
           gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq "
             .artifacts[]
             | select(.expired | not)
             | select(.name | startswith(\"sssb-\"))
             | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+            | select(.workflow_run.head_branch == \"main\")
             | select(.created_at > \"$(date -u -d "$SINCE" +%FT%TZ)\")
             | .id" > data/ids
           while read -r id; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > data/artifact.zip
-            unzip -qo data/artifact.zip -d data/artifacts
+            unzip -q data/artifact.zip -d "data/artifacts/$id"
           done < data/ids
           echo "$(find data/artifacts -name '*.parquet' | wc -l) tables from $(wc -l < data/ids) runs"
       - name: Convert the past results

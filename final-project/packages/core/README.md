@@ -11,7 +11,7 @@ The contract between the data pipelines, the model and the app. Anything that tw
 
 ## Reading the data
 
-The tables are in the Hopsworks project `emiliodallatorre` on [eu.hopsable.com](https://eu.hopsable.com). Ask Emilio to invite you, create your own API key there, and set it as the `HOPSWORKS_API_KEY` environment variable. Then this works on any computer:
+The tables are in the Hopsworks project `emiliodallatorre` on [eu.hopsable.com](https://eu.hopsable.com). Ask Emilio to invite you, create your own API key there with all permissions selected, and set it as the `HOPSWORKS_API_KEY` environment variable. Then this works on any computer:
 
 ```python
 from housing_core import store

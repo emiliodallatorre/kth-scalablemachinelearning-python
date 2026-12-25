@@ -3,6 +3,7 @@
 Set your own key in the HOPSWORKS_API_KEY environment variable.
 """
 
+import os
 import tempfile
 from dataclasses import dataclass
 
@@ -55,7 +56,10 @@ RULES = Table(
 
 
 def connect() -> Project:
-    return hopsworks.login(host=HOST, project=PROJECT)
+    # The client doesn't check the server's certificate by default. Jobs inside Hopsworks set
+    # REST_ENDPOINT and use an internal address without a public certificate.
+    outside = "REST_ENDPOINT" not in os.environ
+    return hopsworks.login(host=HOST, project=PROJECT, hostname_verification=outside)
 
 
 def write(project: Project, table: Table, rows: pd.DataFrame) -> None:

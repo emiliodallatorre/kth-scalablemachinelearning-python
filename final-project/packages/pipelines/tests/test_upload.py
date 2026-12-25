@@ -26,6 +26,14 @@ def test_files_of_the_same_table_are_combined(tmp_path):
     }
 
 
+def test_the_same_file_twice_counts_once(tmp_path):
+    for folder in ("a", "b"):
+        (tmp_path / folder).mkdir()
+        averages("Lappis").to_parquet(tmp_path / folder / "sssb-area-averages-1.parquet")
+    [(_, rows)] = group_by_table(sorted(tmp_path.rglob("*.parquet")))
+    assert len(rows) == 1
+
+
 def test_unknown_files_are_an_error():
     with pytest.raises(ValueError, match="No table for other.parquet"):
         group_by_table([Path("other.parquet")])

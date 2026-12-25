@@ -20,11 +20,15 @@ def restore_types(table: store.Table, rows: pd.DataFrame) -> pd.DataFrame:
     return rows.astype(table.schema)
 
 
+def check_unique(table: store.Table, rows: pd.DataFrame) -> None:
+    if rows.duplicated([*table.key, "collected_at"]).any():
+        raise ValueError(f"{table.name} contains rows more than once")
+
+
 def check(table: store.Table, uploaded: pd.DataFrame, stored: pd.DataFrame) -> None:
     """Fail unless every uploaded row is stored exactly once, with the same values."""
+    check_unique(table, stored)
     key = [*table.key, "collected_at"]
-    if stored.duplicated(key).any():
-        raise ValueError(f"{table.name} contains rows more than once")
     found = uploaded[key].merge(stored, on=key)[list(uploaded)]
     if len(found) != len(uploaded):
         raise ValueError(f"{table.name} has {len(found)} of the {len(uploaded)} uploaded rows")
@@ -38,6 +42,7 @@ def main() -> None:
         if not path.exists():
             continue
         uploaded = pd.read_parquet(path).astype(table.schema)
+        check_unique(table, uploaded)  # once stored, repeated rows would block every later load
         store.write(project, table, uploaded)
 
         group = project.get_feature_store(store.FEATURE_STORE).get_feature_group(

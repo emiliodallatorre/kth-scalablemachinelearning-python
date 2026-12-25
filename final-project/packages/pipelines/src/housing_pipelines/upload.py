@@ -37,7 +37,8 @@ def group_by_table(paths: list[Path]) -> list[tuple[store.Table, pd.DataFrame]]:
             raise ValueError(f"No table for {path.name}")
         files.setdefault(TABLES[prefix].name, []).append(pd.read_parquet(path))
     return [
-        (tables[name], pd.concat(parts, ignore_index=True)) for name, parts in files.items()
+        (tables[name], pd.concat(parts).drop_duplicates(ignore_index=True))
+        for name, parts in files.items()
     ]
 
 
