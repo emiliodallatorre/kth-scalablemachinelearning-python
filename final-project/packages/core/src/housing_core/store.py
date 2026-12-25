@@ -1,8 +1,9 @@
-"""Read and write the shared tables in Hopsworks.
+"""The shared tables in Hopsworks.
 
 Set your own key in the HOPSWORKS_API_KEY environment variable.
 """
 
+import tempfile
 from dataclasses import dataclass
 
 import hopsworks
@@ -24,6 +25,10 @@ class Table:
     schema: dict[str, str]
     # Together with collected_at, these identify a row: uploading it again replaces it.
     key: list[str]
+
+    @property
+    def copy_path(self) -> str:
+        return f"Resources/housing/tables/{self.name}_{self.version}.parquet"
 
 
 VACANCIES = Table(
@@ -54,7 +59,7 @@ def connect() -> Project:
 
 
 def write(project: Project, table: Table, rows: pd.DataFrame) -> None:
-    """Add rows to a table, creating it the first time, and wait until they are stored."""
+    """Add rows to a table, creating it the first time. Only works inside Hopsworks."""
     group = project.get_feature_store(FEATURE_STORE).get_or_create_feature_group(
         name=table.name,
         version=table.version,
@@ -62,10 +67,20 @@ def write(project: Project, table: Table, rows: pd.DataFrame) -> None:
         primary_key=table.key,
         event_time="collected_at",
         online_enabled=False,
+        statistics_config=False,
     )
+    if group.id and group.statistics_config.enabled:
+        group.statistics_config = False
+        group.update_statistics_config()
     group.insert(rows[list(table.schema)].astype(table.schema), wait=True)
 
 
 def read(project: Project, table: Table) -> pd.DataFrame:
-    group = project.get_feature_store(FEATURE_STORE).get_feature_group(table.name, version=table.version)
-    return group.read()[list(table.schema)].astype(table.schema)
+    """Read a whole table, from anywhere.
+
+    The tables themselves can only be reached inside Hopsworks, so this downloads the copy that
+    is saved there after every upload.
+    """
+    with tempfile.TemporaryDirectory() as folder:
+        path = project.get_dataset_api().download(table.copy_path, folder, overwrite=True)
+        return pd.read_parquet(path).astype(table.schema)

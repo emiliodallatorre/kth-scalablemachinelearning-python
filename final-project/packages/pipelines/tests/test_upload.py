@@ -1,9 +1,12 @@
+import subprocess
+import sys
 from pathlib import Path
 
 import pandas as pd
 import pytest
 from housing_core import store
-from housing_pipelines.upload import group_by_table
+from housing_pipelines.upload import group_by_table, prepare
+from housing_pipelines.write_tables import check
 
 
 def empty(table: store.Table) -> pd.DataFrame:
@@ -31,3 +34,29 @@ def test_unknown_files_are_an_error():
 @pytest.mark.parametrize("table", [store.VACANCIES, store.AVERAGES, store.RULES])
 def test_keys_are_in_the_schema(table):
     assert {*table.key, "collected_at"} <= table.schema.keys()
+
+
+def test_uploaded_folder_works_on_its_own(tmp_path):
+    prepare(tmp_path, [(store.RULES, empty(store.RULES))])
+    assert (tmp_path / "rule_passages.parquet").exists()
+    code = "import write_tables; print(write_tables.store.__file__)"
+    run = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True, check=True
+    )
+    assert run.stdout.strip() == str(tmp_path / "housing_core" / "store.py")
+
+
+def averages(*areas: str) -> pd.DataFrame:
+    time = pd.Timestamp("2026-12-25", tz="UTC")
+    rows = pd.DataFrame({"area": areas, "housing_type": "Rum i korridor", "collected_at": time})
+    return rows.reindex(columns=list(store.AVERAGES.schema)).astype(store.AVERAGES.schema)
+
+
+def test_check_accepts_stored_rows():
+    check(store.AVERAGES, averages("Lappis"), averages("Lappis", "Kungshamra"))
+
+
+@pytest.mark.parametrize("stored", [("Kungshamra",), ("Lappis", "Lappis")])
+def test_check_finds_missing_and_repeated_rows(stored):
+    with pytest.raises(ValueError):
+        check(store.AVERAGES, averages("Lappis"), averages(*stored))

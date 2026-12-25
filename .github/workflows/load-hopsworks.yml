@@ -1,25 +1,31 @@
-name: Load everything into Hopsworks
+name: Load data into Hopsworks
 
-# Fills Hopsworks with the past results and every snapshot still kept on GitHub.
-# Loading the same data again is harmless, so this can also restore the tables.
+# Runs after every collection and loads the snapshots of the last week, so a failed load is made up
+# for by the next one. Started by hand, it loads everything: all snapshots still kept on GitHub and
+# the past results. Loading the same data again is harmless.
 on:
+  workflow_run:
+    workflows: [Collect SSSB vacancies, Collect SSSB rules and area averages]
+    types: [completed]
   workflow_dispatch:
   push:
     paths:
       - .github/workflows/load-hopsworks.yml
-      - final-project/packages/core/src/housing_core/store.py
+      - final-project/packages/core/src/housing_core/s*.py
       - final-project/packages/pipelines/src/housing_pipelines/upload.py
+      - final-project/packages/pipelines/src/housing_pipelines/write_tables.py
 
 permissions:
   contents: read
   actions: read
 
+# One at a time, because all loads use the same folder in Hopsworks.
 concurrency: hopsworks
 
 jobs:
   load:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: final-project
@@ -27,19 +33,27 @@ jobs:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@v7
       - run: uv sync --locked --no-dev --package housing-pipelines
-      - name: Download all snapshots kept on GitHub
+      - name: Download the snapshots kept on GitHub
         env:
           GH_TOKEN: ${{ github.token }}
+          SINCE: ${{ github.event_name == 'workflow_run' && '7 days ago' || '100 days ago' }}
         run: |
           mkdir -p data/artifacts
-          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired | not) | .id' > data/ids
+          # Pull requests from forks can add artifacts too, so only take those of this repository.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" --jq "
+            .artifacts[]
+            | select(.expired | not)
+            | select(.name | startswith(\"sssb-\"))
+            | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+            | select(.created_at > \"$(date -u -d "$SINCE" +%FT%TZ)\")
+            | .id" > data/ids
           while read -r id; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > data/artifact.zip
             unzip -qo data/artifact.zip -d data/artifacts
           done < data/ids
           echo "$(find data/artifacts -name '*.parquet' | wc -l) tables from $(wc -l < data/ids) runs"
       - name: Convert the past results
+        if: github.event_name != 'workflow_run'
         run: |
           git clone --quiet --depth 1 https://github.com/Svadola/sssb-stats "$RUNNER_TEMP/sssb-stats"
           uv run --no-sync python -m housing_pipelines.collectors.sssb_stats "$RUNNER_TEMP/sssb-stats"
@@ -47,7 +61,7 @@ jobs:
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
         run: uv run --no-sync python -m housing_pipelines.upload data
-      - name: Check that the data can be read back
+      - name: Check that the tables can be read from outside
         env:
           HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
         run: |
@@ -55,7 +69,5 @@ jobs:
           from housing_core import store
           project = store.connect()
           for table in (store.VACANCIES, store.AVERAGES, store.RULES):
-              rows = store.read(project, table)
-              repeated = rows.duplicated([*table.key, 'collected_at']).sum()
-              print(f'{table.name}: {len(rows)} rows, {repeated} repeated')
+              print(table.name, len(store.read(project, table)), 'rows')
           "
