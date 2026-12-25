@@ -1,0 +1,49 @@
+name: Load everything into Hopsworks
+
+# Fills Hopsworks with the past results and every snapshot still kept on GitHub.
+# Loading the same data again is harmless, so this can also restore the tables.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/load-hopsworks.yml
+      - final-project/packages/core/src/housing_core/store.py
+      - final-project/packages/pipelines/src/housing_pipelines/upload.py
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency: hopsworks
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: final-project
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --no-dev --package housing-pipelines
+      - name: Download all snapshots kept on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p data/artifacts
+          gh api --paginate "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .id' > data/ids
+          while read -r id; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > data/artifact.zip
+            unzip -qo data/artifact.zip -d data/artifacts
+          done < data/ids
+          echo "$(find data/artifacts -name '*.parquet' | wc -l) tables from $(wc -l < data/ids) runs"
+      - name: Convert the past results
+        run: |
+          git clone --quiet --depth 1 https://github.com/Svadola/sssb-stats "$RUNNER_TEMP/sssb-stats"
+          uv run --no-sync python -m housing_pipelines.collectors.sssb_stats "$RUNNER_TEMP/sssb-stats"
+      - name: Upload
+        env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+        run: uv run --no-sync python -m housing_pipelines.upload data

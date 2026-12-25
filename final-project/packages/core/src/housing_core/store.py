@@ -1,7 +1,6 @@
 """Read and write the shared tables in Hopsworks.
 
-Everything needs the HOPSWORKS_API_KEY environment variable, and HOPSWORKS_PROJECT with the
-name of our project.
+Set your own key in the HOPSWORKS_API_KEY environment variable.
 """
 
 from dataclasses import dataclass
@@ -13,6 +12,7 @@ from hopsworks.project import Project
 from housing_core.schemas import AREA_AVERAGES, RULE_PASSAGES, VACANCY_SNAPSHOTS
 
 HOST = "eu.hopsable.com"
+PROJECT = "emiliodallatorre"
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,7 @@ RULES = Table(
 
 
 def connect() -> Project:
-    return hopsworks.login(host=HOST)
+    return hopsworks.login(host=HOST, project=PROJECT)
 
 
 def write(project: Project, table: Table, rows: pd.DataFrame) -> None:
