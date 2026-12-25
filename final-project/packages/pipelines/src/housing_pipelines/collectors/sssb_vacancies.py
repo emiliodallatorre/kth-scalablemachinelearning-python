@@ -19,6 +19,8 @@ import httpx
 import pandas as pd
 from housing_core.schemas import VACANCY_SNAPSHOTS
 
+from housing_pipelines.collectors.download import download
+
 WIDGETS_URL = "https://minasidor.sssb.se/widgets/"
 LIST_WIDGET = "objektlista@lagenheter"
 PAGING_WIDGET = "paginering@lagenheter"
@@ -26,7 +28,6 @@ BOOKING_WIDGET = "objektintresse"
 STOCKHOLM = ZoneInfo("Europe/Stockholm")
 CLOSING_MARGIN = timedelta(minutes=1)
 USUAL_CLOSING_HOURS = (10, 16)  # Stockholm time
-RETRY_SECONDS = 5
 
 log = logging.getLogger(__name__)
 
@@ -39,16 +40,11 @@ def fetch_widgets(
 ) -> dict:
     """Call the endpoint behind SSSB's own vacancy pages, which answers with JSONP."""
     query = {"callback": "c", "widgets[]": widgets, **params}
-    for attempts_left in reversed(range(attempts)):
-        try:
-            response = client.get(WIDGETS_URL, params=query)
-            response.raise_for_status()
-            text = response.text.strip()
-            return json.loads(text.removeprefix("c(").removesuffix(";").removesuffix(")"))
-        except (httpx.HTTPError, ValueError):  # ValueError: an error page instead of JSON
-            if attempts_left == 0:
-                raise
-            time.sleep(RETRY_SECONDS)
+    return download(client, WIDGETS_URL, parse_jsonp, query, attempts)
+
+
+def parse_jsonp(response: httpx.Response) -> dict:
+    return json.loads(response.text.strip().removeprefix("c(").removesuffix(";").removesuffix(")"))
 
 
 def fetch_closing_time(client: httpx.Client, listing: dict) -> datetime | None:

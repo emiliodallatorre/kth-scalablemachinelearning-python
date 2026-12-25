@@ -21,3 +21,29 @@ VACANCY_SNAPSHOTS = {
     "leading_queue_days": "Int64",  # most queue days among applicants; missing without applicants
     "url": "string",
 }
+
+# The average queue days that SSSB publishes per area, one row per type of home.
+# They cover the whole period, so they can include vacancies used for evaluation.
+AREA_AVERAGES = {
+    "source": "string",
+    "collected_at": "datetime64[us, UTC]",
+    "area": "string",  # same names as in VACANCY_SNAPSHOTS
+    "housing_type": "string",  # as published, in English: "1 room & kitchen/kitchenette"
+    "unit_type": "string",  # from housing_core.features.unit_type, to join with vacancies
+    "homes": "Int64",
+    "average_queue_days": "Int64",  # missing where SSSB shows "-"
+    "period_start": "datetime64[us]",
+    "period_end": "datetime64[us]",
+    "url": "string",
+}
+
+# SSSB's queue rules, contract terms and FAQ, one row per heading, for the chat agent.
+RULE_PASSAGES = {
+    "source": "string",
+    "collected_at": "datetime64[us, UTC]",
+    "modified_at": "datetime64[us, UTC]",  # when SSSB last changed the page
+    "url": "string",
+    "title": "string",
+    "heading": "string",  # "Book housing > Can I prioritize my bookings?"; empty for an intro
+    "text": "string",
+}

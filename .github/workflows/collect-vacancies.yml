@@ -10,6 +10,7 @@ on:
   push:
     paths:
       - .github/workflows/collect-vacancies.yml
+      - final-project/packages/pipelines/src/housing_pipelines/collectors/download.py
       - final-project/packages/pipelines/src/housing_pipelines/collectors/sssb_vacancies.py
 
 permissions:

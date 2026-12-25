@@ -1,7 +1,7 @@
 """Convert the history recorded by https://github.com/Svadola/sssb-stats to our snapshot table.
 
 It reads a local clone of that repository, which has recorded SSSB since 10 June 2026.
-Get the author's permission before using the result: the repository has no licence.
+The author gave us permission to use the data; credit them wherever it is used.
 """
 
 import argparse

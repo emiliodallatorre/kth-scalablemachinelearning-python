@@ -19,6 +19,7 @@ Collects the data everything else depends on, so it comes first.
 - Define the shared schemas and configuration in `housing-core`: which tables exist, and their columns and types. The model and the app both read data through these.
 - Take snapshots of the open SSSB vacancies every day, and again just before they close. The leading applicant's queue days at closing are what the model learns from.
 - Collect the queue rules, contract terms and FAQ pages that the chat agent answers from.
+- Collect SSSB's published average queue days per area, which the model is compared with.
 - Store everything in Hopsworks and run the collection every day with GitHub Actions.
 - Watch the daily collection and fix it if a run fails.
 
@@ -115,7 +116,7 @@ This is a uv workspace, separate from the labs. The packages share one lockfile:
 - [`packages/pipelines/`](packages/pipelines/) (`housing-pipelines`): data collection, training and inference
 - [`packages/app/`](packages/app/) (`housing-app`): dashboard and chat agent
 
-`housing-pipelines` and `housing-app` depend on `housing-core`, never on each other. So far only the SSSB vacancy collection is written.
+`housing-pipelines` and `housing-app` depend on `housing-core`, never on each other. So far only the SSSB collection is written.
 
 ## Setup
 

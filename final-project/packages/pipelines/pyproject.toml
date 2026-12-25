@@ -5,6 +5,7 @@ description = "Data collection, training and inference pipelines"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "beautifulsoup4>=4.15.0",
     "housing-core",
     "httpx>=0.28",
     "pandas>=2.3",

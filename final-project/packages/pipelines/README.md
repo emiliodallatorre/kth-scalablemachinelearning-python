@@ -6,7 +6,7 @@ The batch jobs: collecting data, training the model and predicting every day. Th
 
 | Module | Job | Schedule |
 | --- | --- | --- |
-| `collectors/` | SSSB vacancies and rule documents; commute times and benchmarks if there is time | daily |
+| `collectors/` | SSSB vacancies, rule pages and area averages; commute times and benchmarks if there is time | vacancies daily, pages weekly |
 | `training/` | dataset, baselines, quantile network, evaluation | weekly |
 | `inference/` | predictions for open vacancies, comparison with real outcomes | daily |
 
@@ -29,12 +29,11 @@ What we learned about the source on 22 December 2026:
 - **The training target is available.** SSSB shows the queue days of the leading applicant while a vacancy is open. It offers the home to that applicant after closing, so the last value before closing is our best estimate of the queue days needed. It can be too high: one applicant can lead for up to five homes but gets an offer for only one, chosen at random. If they decline, the home is published again.
 - **Vacancies disappear when they close.** They normally close on Thursday at 10:00 and Monday at 16:00, but holidays change this, so the closing time is read from each vacancy.
 - **All 84 vacancies open on 22 December close on 4 January 2027 at 16:00**, after our finish date.
-- **SSSB publishes average queue days** per area and housing type for the past year, on its area pages.
 - **`robots.txt` allows the pages we use**, and we found no terms that forbid automated collection. We haven't asked SSSB.
 
 ### Past results
 
-[Svadola/sssb-stats](https://github.com/Svadola/sssb-stats) has recorded SSSB every hour since 10 June 2026. The repository has no licence, so **ask the author for permission before using the data**, and don't commit it here.
+[Svadola/sssb-stats](https://github.com/Svadola/sssb-stats) has recorded SSSB every hour since 10 June 2026. The repository has no licence, but the author gave us permission to use the data. Credit them in the report and the app, and don't commit the data here.
 
 `collectors/sssb_stats.py` converts a local clone into our table, with `sssb-stats` as the source:
 
@@ -51,6 +50,25 @@ Checked on 22 December 2026:
 
 To get the training target, take the last snapshot of each vacancy that isn't later than `closes_at`. How early that snapshot may be is a choice for the model part.
 
+## SSSB rule pages and area averages
+
+`collectors/sssb_pages.py` reads SSSB's English website and saves two Parquet tables, also defined in `housing_core/schemas.py`:
+
+```bash
+uv run --package housing-pipelines python -m housing_pipelines.collectors.sssb_pages
+```
+
+- **Area averages:** the average queue days that SSSB publishes per area and type of home, used as a baseline for the model. Join them with vacancies on `area` and `unit_type`, which `housing_core.features.unit_type` calculates from a vacancy's `housing_type`.
+- **Rule passages:** queue rules, contract terms and FAQ, split by heading and with the page's address, so the chat agent can cite them. The pages are listed in `RULE_PAGES`.
+
+The [workflow](../../../.github/workflows/collect-pages.yml) runs it every Monday and keeps the files for 90 days, like the vacancies.
+
+Good to know:
+
+- **The averages cover the whole of 2026**, so they include vacancies the model is tested on. This gives the baseline a small advantage, which the report should mention.
+- **Flemingsberg and Skärmarbrink have no area page**, so vacancies there have no published average.
+- **SSSB sometimes answers with an empty or error page.** `collectors/download.py` tries again when that happens.
+
 ## Decisions
 
 - **One package, separate jobs.** The three modules share schemas and feature code, so they live together. They still run as separate GitHub Actions jobs, so a model failure never stops the daily snapshot.
@@ -65,6 +83,6 @@ To get the training target, take the last snapshot of each vacancy that isn't la
 
 ## Still to verify
 
-- Whether the author of [sssb-stats](#past-results) lets us use their data. Our own snapshots only started on 22 December 2026, and all vacancies open then close on 4 January 2027, so without it we would have almost no results to train on.
+- Whether the past results are enough to train a reliable model.
 
 If the target isn't available or the history is too short, the [project description](../../docs/README.md#3-data) defines a fallback: predicting the average rent of a housing segment. Collection continues in either case. That fallback needs the SCB and Bostadsförmedlingen data, so choosing it would make the benchmarks collector required.
