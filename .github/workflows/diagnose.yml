@@ -1,0 +1,46 @@
+name: Diagnose Hopsworks connections
+on:
+  push:
+    paths: [.github/workflows/diagnose.yml]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: final-project
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
+      - run: uv sync --locked --no-dev --package housing-pipelines
+      - env:
+          HOPSWORKS_API_KEY: ${{ secrets.HOPSWORKS_API_KEY }}
+        run: |
+          cat > /tmp/d.py <<'P'
+          import socket
+          from housing_core import store
+          from hopsworks_common.core.variable_api import VariableApi
+          from hopsworks_common.core.kafka_api import KafkaApi
+          store.connect()
+          def reach(host, port):
+              try:
+                  socket.create_connection((host, port), 6).close(); return "reachable"
+              except Exception as e:
+                  return f"NOT reachable ({e})"
+          ports = {"feature_query": 5005, "namenode": 8020, "datanode": 9867, "mysqld": 3306, "online_store_rest_server": 4406, "kafka": 9092}
+          for s, p in ports.items():
+              try:
+                  h = VariableApi()._get_loadbalancer_external_domain(s)
+                  print("DIAG", s, h, p, reach(h, p) if h else "no address")
+              except Exception as e:
+                  print("DIAG", s, "error", str(e)[:200].replace("\n", " "))
+          try:
+              for b in KafkaApi()._get_broker_endpoints(externalListeners=True):
+                  h, p = b.split("://")[-1].rsplit(":", 1)
+                  print("DIAG broker", b, reach(h, int(p)))
+          except Exception as e:
+              print("DIAG broker error", str(e)[:300].replace("\n", " "))
+          P
+          uv run --no-sync python /tmp/d.py
